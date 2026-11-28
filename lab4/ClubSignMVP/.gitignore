@@ -1,0 +1,6 @@
+build/
+*.class
+.settings/org.eclipse.wst.validation.prefs
+Servers/
+*.log
+.idea/
