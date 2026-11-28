@@ -61,6 +61,7 @@ a.link { color: #2d7ff9; text-decoration: none; font-size: 14px; }
 			<th style="width:150px">结束时间</th>
 			<th style="width:80px">人数上限</th>
 			<th style="width:88px">状态</th>
+			<th style="width:90px">操作</th>
 		</tr>
 		<c:forEach var="a" items="${activities}">
 			<tr>
@@ -78,10 +79,11 @@ a.link { color: #2d7ff9; text-decoration: none; font-size: 14px; }
 						<c:otherwise><span class="badge off">已取消</span></c:otherwise>
 					</c:choose>
 				</td>
+				<td><a class="link" href="${pageContext.request.contextPath}/activity/detail?id=${a.id}">详情/报名</a></td>
 			</tr>
 		</c:forEach>
 		<c:if test="${empty activities}">
-			<tr><td colspan="8" class="empty">暂无活动数据，请点击“+ 新增活动”录入第一条记录</td></tr>
+			<tr><td colspan="9" class="empty">暂无活动数据，请点击“+ 新增活动”录入第一条记录</td></tr>
 		</c:if>
 	</table>
 

@@ -77,6 +77,24 @@ public class ActivityDao {
         }
     }
 
+    /** 按主键查询单个活动，不存在返回 null */
+    public Activity findById(int id) throws SQLException {
+        String sql = "SELECT id, title, club_name, place, start_time, end_time, capacity, status, create_time "
+                + "FROM activity WHERE id = ?";
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = DBUtil.getConnection();
+            ps = conn.prepareStatement(sql);
+            ps.setInt(1, id);
+            rs = ps.executeQuery();
+            return rs.next() ? mapRow(rs) : null;
+        } finally {
+            DBUtil.close(rs, ps, conn);
+        }
+    }
+
     /** 新增活动，返回自增主键 */
     public int insert(Activity a) throws SQLException {
         String sql = "INSERT INTO activity (title, club_name, place, start_time, end_time, capacity, status) "
