@@ -16,7 +16,8 @@ param(
     [string]$CatalinaHome= "D:\apache-tomcat-9.0.121",
     [string]$DbUrl       = "",
     [string]$DbUser      = "",
-    [string]$DbPassword  = ""
+    [string]$DbPassword  = "",
+    [switch]$SkipStart
 )
 
 $ErrorActionPreference = "Stop"
@@ -58,11 +59,26 @@ Copy-Item -Path "$classes\*" -Destination (Join-Path $dst "WEB-INF\classes") -Re
 # ---- 3. 配置：不写死口令；有 db.properties 就复制，没有就复制模板 ----
 $propSrc = Join-Path $ProjectDir "src\db.properties"
 if (-not (Test-Path $propSrc)) { $propSrc = Join-Path $ProjectDir "src\db.properties.template" }
-Copy-Item -Path $propSrc -Destination (Join-Path $dst "WEB-INF\classes\db.properties") -Force
+$propDst = Join-Path $dst "WEB-INF\classes\db.properties"
+Copy-Item -Path $propSrc -Destination $propDst -Force
 Write-Step "部署目录：$dst"
 Write-Step "配置来源：$propSrc"
 
+# 若显式传入 -DbUrl，则把连接串写进本上下文的配置文件（用于故障注入/多环境并存验证）
+if ($DbUrl) {
+    $lines = Get-Content -LiteralPath $propDst
+    $lines = $lines -replace '^jdbc\.url=.*', ("jdbc.url=" + $DbUrl)
+    if ($DbUser) { $lines = $lines -replace '^jdbc\.username=.*', ("jdbc.username=" + $DbUser) }
+    if ($DbPassword) { $lines = $lines -replace '^jdbc\.password=.*', ("jdbc.password=" + $DbPassword) }
+    Set-Content -LiteralPath $propDst -Value $lines -Encoding UTF8
+    Write-Step "已按 -DbUrl 覆盖本上下文 jdbc.url"
+}
+
 # ---- 4. 生成启动脚本，把外置参数以环境变量的形式注入 Tomcat 进程 ----
+if ($SkipStart) {
+    Write-Step "已指定 -SkipStart：跳过启动（由已在运行的 Tomcat 自动部署新上下文）"
+    return
+}
 $startScript = Join-Path $ProjectDir "scripts\start-tomcat.ps1"
 & $startScript -HttpPort 8080 -ContextPath $ContextPath -JdkHome $JdkHome -CatalinaHome $CatalinaHome `
     -DbUrl $DbUrl -DbUser $DbUser -DbPassword $DbPassword
