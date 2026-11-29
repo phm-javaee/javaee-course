@@ -44,6 +44,10 @@ a.link { color: #2d7ff9; text-decoration: none; font-size: 14px; }
 				<button type="submit">查询</button>
 			</form>
 			<a class="link" href="${pageContext.request.contextPath}/activity/add" style="margin-left:10px">+ 新增活动</a>
+			<span class="muted" style="margin-left:14px">
+				当前用户：${sessionScope.currentUser.displayName}（${sessionScope.currentUser.role}）
+				<a class="link" href="${pageContext.request.contextPath}/logout">退出</a>
+			</span>
 		</div>
 	</div>
 

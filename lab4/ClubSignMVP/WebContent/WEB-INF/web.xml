@@ -16,6 +16,35 @@
 		<url-pattern>/*</url-pattern>
 	</filter-mapping>
 
+	<!-- 实验八登录拦截：登录后才能访问活动与报名页面 -->
+	<filter>
+		<filter-name>AuthFilter</filter-name>
+		<filter-class>com.clubsign.filter.AuthFilter</filter-class>
+	</filter>
+	<filter-mapping>
+		<filter-name>AuthFilter</filter-name>
+		<url-pattern>/*</url-pattern>
+	</filter-mapping>
+
+	<!-- 实验八登录 / 退出 -->
+	<servlet>
+		<servlet-name>LoginServlet</servlet-name>
+		<servlet-class>com.clubsign.servlet.LoginServlet</servlet-class>
+	</servlet>
+	<servlet-mapping>
+		<servlet-name>LoginServlet</servlet-name>
+		<url-pattern>/login</url-pattern>
+	</servlet-mapping>
+
+	<servlet>
+		<servlet-name>LogoutServlet</servlet-name>
+		<servlet-class>com.clubsign.servlet.LogoutServlet</servlet-class>
+	</servlet>
+	<servlet-mapping>
+		<servlet-name>LogoutServlet</servlet-name>
+		<url-pattern>/logout</url-pattern>
+	</servlet-mapping>
+
 	<servlet>
 		<servlet-name>ActivityListServlet</servlet-name>
 		<servlet-class>com.clubsign.servlet.ActivityListServlet</servlet-class>

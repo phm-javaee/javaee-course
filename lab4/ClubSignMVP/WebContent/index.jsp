@@ -27,7 +27,7 @@ a.btn:hover { background: #1f68d6; }
 		<li><span class="tag">签到</span>活动当天扫码/手动签到（实验五）</li>
 		<li><span class="tag">统计</span>报名率与签到率统计（实验五）</li>
 	</ul>
-	<a class="btn" href="<%=request.getContextPath()%>/activity/list">进入活动列表</a>
+	<a class="btn" href="<%=request.getContextPath()%>/login">登录并进入活动列表</a>
 </div>
 </body>
 </html>
