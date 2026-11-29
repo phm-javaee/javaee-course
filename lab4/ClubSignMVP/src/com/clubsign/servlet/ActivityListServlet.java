@@ -14,7 +14,7 @@ import com.clubsign.service.ActivityService;
 
 /**
  * 活动列表 Servlet：/activity/list
- * 使用 javax.servlet.* 3.1 API（Tomcat 9），不能改成 jakarta.servlet.*。
+ * 使用 javax.servlet.* 3.1 API（Tomcat 9），不能改成 Jakarta EE 的 servlet 命名空间。
  */
 public class ActivityListServlet extends HttpServlet {
 
@@ -66,3 +66,4 @@ public class ActivityListServlet extends HttpServlet {
         doGet(request, response);
     }
 }
+
