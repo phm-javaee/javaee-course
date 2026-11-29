@@ -1,0 +1,12 @@
+# 数据库配置模板（实验七加固：不要直接提交真实口令）
+# 用法一：复制为 src/db.properties 后填写真实值（本地教学环境）
+#    Copy-Item src\db.properties.template src\db.properties
+# 用法二：不落地任何口令文件，改用环境变量覆盖（推荐 / Docker、云服务器）
+#    $env:CLUBSIGN_DB_URL="jdbc:mysql://localhost:3306/club_sign_mvp?useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai"
+#    $env:CLUBSIGN_DB_USERNAME="root"
+#    $env:CLUBSIGN_DB_PASSWORD="<你的口令>"
+# 生效优先级：环境变量 > db.properties > 内置默认（localhost:3306/club_sign_mvp, root）
+jdbc.driver=com.mysql.cj.jdbc.Driver
+jdbc.url=jdbc:mysql://localhost:3306/club_sign_mvp?useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai
+jdbc.username=root
+jdbc.password=CHANGE_ME

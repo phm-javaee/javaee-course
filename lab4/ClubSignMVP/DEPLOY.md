@@ -51,6 +51,32 @@ jdbc.password=Root123456
 
 > 生产环境请改用环境变量或 JNDI 数据源，不要把明文口令提交到仓库（本实验为教学环境）。
 
+### 2.1 配置外置（实验七加固①）
+
+配置不再写死在代码里，读取顺序为 **环境变量 > `db.properties` > 内置默认值**：
+
+| 环境变量 | 对应属性 | 说明 |
+| --- | --- | --- |
+| `CLUBSIGN_DB_URL` | `jdbc.url` | 换库/换机器只改这里，WAR 不用重新打包 |
+| `CLUBSIGN_DB_USERNAME` | `jdbc.username` | 默认 `root` |
+| `CLUBSIGN_DB_PASSWORD` | `jdbc.password` | 口令只放在环境变量里，不进仓库 |
+| `CLUBSIGN_DB_DRIVER` | `jdbc.driver` | 默认 `com.mysql.cj.jdbc.Driver` |
+| `CLUBSIGN_CONTEXT` | 上下文路径 | 由 `scripts\deploy.ps1 -ContextPath` 使用 |
+
+不落地任何口令文件的部署方式（推荐）：
+
+```powershell
+$env:CLUBSIGN_DB_URL = "jdbc:mysql://localhost:3306/club_sign_mvp?useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai"
+$env:CLUBSIGN_DB_USERNAME = "root"
+$env:CLUBSIGN_DB_PASSWORD = "你的口令"
+```
+
+仓库里只保留 `src\db.properties.template`（口令为 `CHANGE_ME`），需要本地覆盖时：
+
+```powershell
+Copy-Item src\db.properties.template src\db.properties   # 再改成真实口令，db.properties 已被 .gitignore 忽略
+```
+
 ---
 
 ## 3. 构建（编译成 class）
@@ -141,6 +167,8 @@ Server startup in [xxxx] milliseconds
 | 活动详情 | `http://localhost:8080/ClubSignMVP/activity/detail?id=1` | 200，显示名额进度与报名表单 |
 | 报名提交 | `POST /ClubSignMVP/signup/submit`（activityId/studentNo/studentName） | 302 跳转 `detail?id=x&msg=ok` |
 | 命令行自检 | `curl.exe -s -o NUL -w "%{http_code}" http://localhost:8080/ClubSignMVP/activity/list` | `200` |
+| 健康检查（实验七加固②） | `http://localhost:8080/ClubSignMVP/health` | `200`，JSON 中 `"status":"UP"`、`db.status=UP`；数据库不通时为 `503` + `status=DEGRADED` |
+| 自动验证脚本 | `.\scripts\verify-deploy.ps1` | 6 项全 PASS，退出码 0 |
 | 局域网访问 | `http://<本机局域网IP>:8080/ClubSignMVP/activity/list` | 200，手机/另一台电脑同 Wi-Fi 可打开 |
 
 取本机局域网 IP：
@@ -248,3 +276,89 @@ export JAVA_HOME=/usr/lib/jvm/java-8-openjdk-amd64
 5. 详情页报名一次 → 名单与名额 +1 → 刷新不重复
 6. 同一学号再报一次 → 提示“该学号已报名此活动”
 7. 名额满后再报 → 提示“名额已满”
+
+---
+
+## 11. 故障分支（实验七加固④：按现象直接跳到对应小节）
+
+### 11.1 端口冲突：`Address already in use: bind`
+
+```powershell
+Get-NetTCPConnection -LocalPort 8080 -State Listen | Select LocalPort,OwningProcess
+Get-Process -Id (Get-NetTCPConnection -LocalPort 8080 -State Listen).OwningProcess
+# 方案 A：停掉占用进程（确认不是别的业务）
+Stop-Process -Id <PID>
+# 方案 B：换端口启动（server.xml 会被脚本改写并自动备份 server.xml.bak-lab7）
+.\scripts\start-tomcat.ps1 -HttpPort 8081
+```
+验证：`http://localhost:8081/ClubSignMVP/health` 返回 200。
+
+### 11.2 数据库连接失败：`/health` 返回 503 且 `db.status=DOWN`
+
+依次排除（每步都有独立判据）：
+
+```powershell
+# a) MySQL 服务是否在跑
+Get-Service MySQL80
+# b) 口令与库是否存在
+mysql -uroot -p -e "SHOW DATABASES LIKE 'club_sign_mvp';"
+# c) 驱动是否在部署目录
+Test-Path "D:\apache-tomcat-9.0.121\webapps\ClubSignMVP\WEB-INF\lib\mysql-connector-j-8.0.33.jar"
+# d) 生效的配置来源（看 /health 的 db.config 字段：source=env 还是 db.properties）
+curl.exe -s http://localhost:8080/ClubSignMVP/health
+```
+常见根因：口令错（`Access denied`）、库名错（`Unknown database`）、连接串缺 `allowPublicKeyRetrieval=true`（`Public Key Retrieval is not allowed`）、`db.properties` 没进 `WEB-INF\classes`（`IllegalStateException: 数据库连接未配置`）。
+
+### 11.3 Tomcat 版本不对：Tomcat 10/11 启动后 404 或 `NoClassDefFoundError: javax/servlet/http/HttpServlet`
+
+```powershell
+& "D:\apache-tomcat-9.0.121\bin\version.bat"    # 必须显示 Apache Tomcat/9.0.x
+```
+Tomcat 10+ 把 API 换成了 `jakarta.servlet.*`，本工程按 JavaEE8 的 `javax.servlet.*` 编译，必须用 9.x；不要为了“版本新”去改 import。
+
+### 11.4 WAR 包未解压：访问 404，`webapps\ClubSignMVP\` 目录不存在或不完整
+
+```powershell
+# WAR 方式：确认包已放到 webapps 且 Tomcat 有权限解压
+Get-ChildItem "D:\apache-tomcat-9.0.121\webapps" | Select Name,LastWriteTime
+Get-Content "D:\apache-tomcat-9.0.121\logs\catalina.*.log" -Tail 40 | Select-String "Deploying|Deployment|Exception"
+```
+判据：目录下必须有 `WEB-INF\classes\com\clubsign\servlet\HealthServlet.class` 与 `WEB-INF\lib\jstl-1.2.jar`；缺失说明只复制了 JSP 没复制 class，用 `.\scripts\deploy.ps1` 重新部署。WAR 必须是真正的 zip 包（`Compress-Archive` 生成后要改成 `.war`），直接改扩展名的目录压缩包 Tomcat 解不出来。
+
+### 11.5 上下文路径错误：`/ClubSignMVP/activity/list` 404，而 `/activity/list` 却 404 也不同
+
+```powershell
+# 确认部署目录名 = 访问路径
+Get-ChildItem "D:\apache-tomcat-9.0.121\webapps" -Directory | Select Name
+# 用脚本显式指定上下文路径重新部署
+.\scripts\deploy.ps1 -ContextPath ClubSignCheck
+```
+规则：`webapps\<ctx>` 的目录名就是 URL 里的 `<ctx>`；WAR 名同理。若不想带上下文路径，把目录命名为 `ROOT`。改完必须重启 Tomcat，热改目录名不会被识别。
+
+---
+
+## 12. 部署工件清单（对应仓库实际路径）
+
+| 工件 | 仓库路径 | 作用 | 状态 |
+| --- | --- | --- | --- |
+| 容器镜像定义 | `/Dockerfile` | Tomcat9+JDK8 单阶段镜像，镜像内编译，不含口令 | 已编写，本机无 Docker 未实测 |
+| 编排文件 | `/docker-compose.yml` | MySQL8 + 应用一键启动，DB 地址用服务名 `mysql` | 已编写，未实测 |
+| 部署手册 | `/DEPLOY.md` | 环境前提、构建、初始化、启动、验证、故障分支 | 已实测 |
+| 数据库初始化脚本 | `/db/activity.sql`、`/db/signup.sql` | 建表 + 演示数据 + 唯一索引/外键 | 已实测 |
+| 配置模板 | `/src/db.properties.template` | 口令占位 `CHANGE_ME`，环境变量优先 | 已实测 |
+| 一键构建部署脚本 | `/scripts/deploy.ps1` | 校验 JDK8/Tomcat9 → javac → 复制到 webapps\<ctx> | 已实测 |
+| 启动脚本（端口/配置外置） | `/scripts/start-tomcat.ps1` | 改 server.xml 端口（带备份）、注入环境变量、等端口就绪 | 已实测 |
+| 部署后验证脚本 | `/scripts/verify-deploy.ps1` | 6 项断言，退出码 0/1 | 已实测 |
+| 健康检查端点 | `/src/com/clubsign/servlet/HealthServlet.java`、`/WebContent/WEB-INF/web.xml` | `/health` 输出容器/Java/DB 状态 | 已实测 |
+
+---
+
+## 13. 一键脚本用法（最短路径）
+
+```powershell
+cd D:\eclipse-workspace\ClubSignMVP
+.\scripts\deploy.ps1                                # 构建 + 部署 + 启动（默认 8080/ClubSignMVP）
+.\scripts\verify-deploy.ps1                         # 部署后验证，6 项全 PASS 才算部署完成
+.\scripts\start-tomcat.ps1 -HttpPort 8081           # 换端口重新拉起（自动备份 server.xml）
+```
+

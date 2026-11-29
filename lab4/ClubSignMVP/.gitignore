@@ -4,3 +4,4 @@ build/
 Servers/
 *.log
 .idea/
+src/db.properties
