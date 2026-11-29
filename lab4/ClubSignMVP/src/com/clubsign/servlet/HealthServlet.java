@@ -21,7 +21,7 @@ import com.clubsign.util.DBUtil;
 public class HealthServlet extends HttpServlet {
 
     private static final long serialVersionUID = 1L;
-    private static final String APP_VERSION = "1.0-lab7";
+    private static final String APP_VERSION = "1.0.0";
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp)
@@ -69,3 +69,4 @@ public class HealthServlet extends HttpServlet {
         return s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\r", " ").replace("\n", " ");
     }
 }
+
