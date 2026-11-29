@@ -39,8 +39,12 @@ mysql -uroot -p club_sign_mvp < db/activity.sql
 # 4) 建 signup 报名表（含唯一索引 uk_act_student 与活动外键）
 mysql -uroot -p club_sign_mvp < db/signup.sql
 
+# 5) 建 club_user 登录账号表 + 两个演示账号（实验八新增，跳过这步无法登录）
+mysql -uroot -p club_sign_mvp < db/user.sql
+
 # 5) 验证
 mysql -uroot -p -e "SHOW TABLES FROM club_sign_mvp; SELECT id,title,capacity,status FROM club_sign_mvp.activity;"
+mysql -uroot -p -e "SELECT username, role, student_no, status FROM club_sign_mvp.club_user;"
 ```
 
 > 实验七加固说明：`activity.sql` / `signup.sql` 里原来的 `USE club_sign_mvp` 已去掉。
@@ -171,7 +175,10 @@ Server startup in [xxxx] milliseconds
 | 验证点 | 命令 / 地址 | 期望结果 |
 | --- | --- | --- |
 | 本机首页 | `http://localhost:8080/ClubSignMVP/` | 200，显示系统首页 |
-| 活动列表 | `http://localhost:8080/ClubSignMVP/activity/list` | 200，列出 activity 表数据 |
+| 登录页（实验八新增） | `http://localhost:8080/ClubSignMVP/login` | 200，显示登录表单与两个演示账号 |
+| 未登录访问受保护页 | `http://localhost:8080/ClubSignMVP/activity/list` | 302 跳转 `login?need=1`（不是 500） |
+| 登录成功 | `POST /ClubSignMVP/login`（username=admin, password=Admin@123） | 302 跳转 `activity/list`，会话中出现 `currentUser` |
+| 活动列表（登录后） | `http://localhost:8080/ClubSignMVP/activity/list` | 200，列出 activity 表数据，右上角显示“当前用户” |
 | 活动详情 | `http://localhost:8080/ClubSignMVP/activity/detail?id=1` | 200，显示名额进度与报名表单 |
 | 报名提交 | `POST /ClubSignMVP/signup/submit`（activityId/studentNo/studentName） | 302 跳转 `detail?id=x&msg=ok` |
 | 命令行自检 | `curl.exe -s -o NUL -w "%{http_code}" http://localhost:8080/ClubSignMVP/activity/list` | `200` |
@@ -351,6 +358,18 @@ Get-ChildItem "D:\apache-tomcat-9.0.121\webapps" -Directory | Select Name
 .\scripts\deploy.ps1 -ContextPath ClubSignCheck
 ```
 规则：`webapps\<ctx>` 的目录名就是 URL 里的 `<ctx>`；WAR 名同理。若不想带上下文路径，把目录命名为 `ROOT`。改完必须重启 Tomcat，热改目录名不会被识别。
+
+### 11.6 登录报错 `Table '...club_user' doesn't exist` 或登录页 500（实验八新增）
+
+```powershell
+# a) 账号表是否建了（漏跑第 5 步是最常见原因）
+mysql -uroot -p -e "SHOW TABLES FROM club_sign_mvp LIKE 'club_user';"
+# b) 没建就补跑（脚本可重复执行，不会重复插账号）
+Get-Content db\user.sql -Raw | mysql -uroot -p club_sign_mvp
+# c) 表在但登录仍 500：看 catalina 日志确认是 club_user 而不是别的库
+Select-String -Path "D:\apache-tomcat-9.0.121\logs\localhost.*.log" -Pattern "club_user|SQLException" | Select -Last 5
+```
+判据：登录页能打开但提交后报“登录失败（数据库异常）”基本就是账号表缺失或连到了另一个库；`/health` 的 `db.config` 字段可以看到实际连的是哪个库。
 
 ---
 
