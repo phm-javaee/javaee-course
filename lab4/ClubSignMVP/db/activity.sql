@@ -1,10 +1,7 @@
 -- 校园社团活动报名与签到 —— 初始 MVP 数据库脚本（MySQL 8.0.46）
 -- 技术基线：JavaEE8 + javax.* + Tomcat 9，持久层 JDBC
-
-CREATE DATABASE IF NOT EXISTS club_sign_mvp
-  DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
-
-USE club_sign_mvp;
+-- 实验七加固：脚本内不再写死库名（原 `USE club_sign_mvp` 会把表建到错误的库），
+--            目标库由执行命令决定：mysql -uroot -p <库名> < db/activity.sql
 
 DROP TABLE IF EXISTS activity;
 

@@ -1,5 +1,6 @@
 -- 实验五：活动报名核心业务闭环 —— signup 表
-USE club_sign_mvp;
+-- 实验七加固：去掉硬编码 `USE club_sign_mvp`，库名由执行命令指定
+-- 执行顺序：db/reset.sql -> db/activity.sql -> db/signup.sql（signup 依赖 activity）
 
 DROP TABLE IF EXISTS signup;
 CREATE TABLE signup (

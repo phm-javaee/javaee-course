@@ -27,18 +27,26 @@
 ## 2. 数据库初始化
 
 ```bash
-# 1) 建库（首次执行）
+# 1) 建库（首次执行）——库名由你自己定，脚本内不再写死库名
 mysql -uroot -p -e "CREATE DATABASE IF NOT EXISTS club_sign_mvp DEFAULT CHARACTER SET utf8mb4;"
 
-# 2) 建 activity 表 + 3 条演示数据
+# 2) 重建时先跑 reset.sql（解外键依赖，避免 ERROR 3730）
+mysql -uroot -p club_sign_mvp < db/reset.sql
+
+# 3) 建 activity 表 + 3 条演示数据
 mysql -uroot -p club_sign_mvp < db/activity.sql
 
-# 3) 建 signup 报名表（含唯一索引 uk_act_student 与活动外键）
+# 4) 建 signup 报名表（含唯一索引 uk_act_student 与活动外键）
 mysql -uroot -p club_sign_mvp < db/signup.sql
 
-# 4) 验证
+# 5) 验证
 mysql -uroot -p -e "SHOW TABLES FROM club_sign_mvp; SELECT id,title,capacity,status FROM club_sign_mvp.activity;"
 ```
+
+> 实验七加固说明：`activity.sql` / `signup.sql` 里原来的 `USE club_sign_mvp` 已去掉。
+> 写死库名会导致“在 `club_sign_mvp_partner` 上部署时表被建到 `club_sign_mvp`”，页面报
+> `Table 'club_sign_mvp_partner.activity' doesn't exist`。现在库名只由 `mysql <库名>` 决定，同一套脚本可以初始化任意库。
+> Windows PowerShell 里若 `<` 重定向不可用，可改用 `Get-Content db\activity.sql -Raw | mysql -uroot -p club_sign_mvp`。
 
 数据库连接配置在 `src\db.properties`（编译时会复制到 `WEB-INF\classes\db.properties`）：
 
@@ -308,6 +316,15 @@ Test-Path "D:\apache-tomcat-9.0.121\webapps\ClubSignMVP\WEB-INF\lib\mysql-connec
 curl.exe -s http://localhost:8080/ClubSignMVP/health
 ```
 常见根因：口令错（`Access denied`）、库名错（`Unknown database`）、连接串缺 `allowPublicKeyRetrieval=true`（`Public Key Retrieval is not allowed`）、`db.properties` 没进 `WEB-INF\classes`（`IllegalStateException: 数据库连接未配置`）。
+
+补充两个实测遇到的独立问题：
+
+- **`Table 'xxx.activity' doesn't exist`，但 `SHOW TABLES` 在另一个库里能看到表**
+  → 原因：SQL 脚本里写死了 `USE club_sign_mvp`（v1 版本），在独立库上部署时把表建到了别的库。
+  → 处理：执行新版 `db/activity.sql`、`db/signup.sql`（已去掉 `USE`），命令里显式指定库名；再用 `SHOW TABLES FROM <你的库>` 复核。
+- **`ERROR 3730: Cannot drop table 'activity' referenced by a foreign key constraint`**
+  → 原因：signup 表的外键 `fk_signup_activity` 指向 activity，而 `activity.sql` 开头会 `DROP TABLE activity`。
+  → 处理：重建时先执行 `db/reset.sql`（脚本内 `SET FOREIGN_KEY_CHECKS=0` 再删两张表），或直接 `DROP DATABASE` 后按顺序重建。
 
 ### 11.3 Tomcat 版本不对：Tomcat 10/11 启动后 404 或 `NoClassDefFoundError: javax/servlet/http/HttpServlet`
 
